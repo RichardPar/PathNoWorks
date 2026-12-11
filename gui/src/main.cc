@@ -17,7 +17,7 @@ int main (int argc, char **argv)
     QApplication app (argc, argv);
     QApplication::setApplicationName ("PathNoWorks");
     QApplication::setOrganizationName ("PathNoWorks");
-    QApplication::setApplicationVersion ("0.1");
+    QApplication::setApplicationVersion ("0.2.0");
 
     // Tango, built in (gui/icons): Windows has no icon theme, and Qt's
     // stand-in there is a few monochrome glyphs; elsewhere it fills any

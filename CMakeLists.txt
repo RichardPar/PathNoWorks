@@ -1,5 +1,5 @@
 cmake_minimum_required (VERSION 3.20)
-project (PathNoWorks VERSION 0.1.0 LANGUAGES CXX)
+project (PathNoWorks VERSION 0.2.0 LANGUAGES CXX)
 
 # PathNoWorks: Pathworks-style DECnet desktop tools on top of cppdecnet.
 # The tools talk to a running decnetd through its API socket; libdecnet is

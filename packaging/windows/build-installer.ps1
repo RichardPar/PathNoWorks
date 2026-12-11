@@ -1,7 +1,7 @@
 <#
 build-installer.ps1 -- build the Windows installer, PathNoWorks-<version>-setup.exe.
 
-    packaging\windows\build-installer.ps1 [-Version 0.1.0]
+    packaging\windows\build-installer.ps1 [-Version 0.2.0]
 
 Builds PathNoWorks and cppdecnet (which it finds as ..\Decnet\cppdecnet)
 for release in build\release-win, gathers what they need to run into
@@ -11,7 +11,7 @@ Setup into Windows\, at the top of the tree.  Needs Visual Studio 2022's C++ bui
 MSVC 2022 (C:\Qt), and Inno Setup 6.
 #>
 
-param ([string] $Version = "0.1.0")
+param ([string] $Version = "0.2.0")
 
 $ErrorActionPreference = "Stop"
 

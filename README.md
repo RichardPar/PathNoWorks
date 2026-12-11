@@ -376,7 +376,7 @@ well as what building needs.
 
 ```sh
 packaging/debian/build-deb.sh            # writes Linux/pathnoworks_<version>_<arch>.deb
-sudo apt install ./Linux/pathnoworks_0.1.0_amd64.deb
+sudo apt install ./Linux/pathnoworks_0.2.0_amd64.deb
 decnetd-setup                            # as yourself: make this machine a node
 ```
 
