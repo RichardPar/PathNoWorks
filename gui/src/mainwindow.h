@@ -53,6 +53,9 @@ private:
     void add_missing_favourites ();
     void ask_favourite ();
     void name_soon (const QString &node);
+    // Nothing answers on socket: start decnetd if a configuration makes it.
+    // True if it is starting, and refresh is called again once it answers.
+    bool start_decnetd_for (const QString &socket, QString *why);
 
     QStandardItemModel *model_;
     NodeFilter         *filter_;
@@ -65,6 +68,8 @@ private:
     QLabel             *status_;
     QString             system_;
     bool                busy_ = false;
+    // decnetd started once since the last good refresh; not again till then.
+    bool                start_tried_ = false;
     // Logins given for DECwindows programs, by node, for this session only.
     QMap<QString, Login> logins_;
 };

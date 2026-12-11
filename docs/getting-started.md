@@ -100,6 +100,14 @@ hours after the last one has gone (`--idle seconds` to change that). So
 decnetd can start when you log in and stay off the network until you use
 it.
 
+You don't have to start decnetd yourself. If nothing answers on the
+socket, the desktop looks for a configuration whose `api` line makes it,
+in `~/.config/cppdecnet/decnetd.conf` and then `/etc/decnet/decnetd.conf`,
+and starts decnetd in the background from that. decnetd then runs as you,
+logs to `~/.local/state/cppdecnet/decnetd.log`, and keeps running after the
+desktop closes. If `decnetd-setup` made the node, the desktop runs
+`systemctl start decnetd.service` instead.
+
 The same configuration, with comments and the usual additions (DECnet
 straight on an Ethernet, serving files with dnfal), is in
 [`samples/decnetd.conf`](../samples/decnetd.conf). Copy it, put in your

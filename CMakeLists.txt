@@ -50,23 +50,42 @@ set (CPPDECNET_BUILD_DIR "${CPPDECNET_DIR}/build/${CPPDECNET_FLAVOUR}")
 set (CPPDECNET_LIB "${CPPDECNET_BUILD_DIR}/lib/libdecnet.a")
 set (CPPDECNET_BIN "${CPPDECNET_BUILD_DIR}/bin")
 
+# libpcap, for Ethernet circuits and MOP: cppdecnet uses it if it finds it
+# (auto), or not at all (no).  Its build doesn't notice the change by
+# itself: make -C <cppdecnet> BUILD=<flavour> clean after changing this.
+set (CPPDECNET_PCAP "auto"
+     CACHE STRING "cppdecnet with libpcap: auto, or no")
+set_property (CACHE CPPDECNET_PCAP PROPERTY STRINGS auto no)
+set (CPPDECNET_MAKE_ARGS)
+if (CPPDECNET_PCAP STREQUAL "no")
+    list (APPEND CPPDECNET_MAKE_ARGS HAVE_PCAP=no)
+endif ()
+
 # cppdecnet builds with its own Makefile.  Run it every build; it does
 # nothing when the library is up to date.
 find_program (MAKE_PROGRAM NAMES gmake make REQUIRED)
 add_custom_target (cppdecnet
     COMMAND ${MAKE_PROGRAM} -C "${CPPDECNET_DIR}" BUILD=${CPPDECNET_FLAVOUR}
-            lib daemon tools
+            ${CPPDECNET_MAKE_ARGS} lib daemon tools
     BYPRODUCTS "${CPPDECNET_LIB}"
     COMMENT "Building cppdecnet (${CPPDECNET_FLAVOUR})"
     USES_TERMINAL)
 
 find_package (Threads REQUIRED)
 
+# cppdecnet's TLS (its https) comes with OpenSSL, when it is installed; the
+# library then needs it to link, whatever we use of it.
+set (CPPDECNET_LIBS Threads::Threads)
+find_package (OpenSSL QUIET)
+if (OpenSSL_FOUND)
+    list (APPEND CPPDECNET_LIBS OpenSSL::SSL OpenSSL::Crypto)
+endif ()
+
 add_library (decnet STATIC IMPORTED GLOBAL)
 set_target_properties (decnet PROPERTIES
     IMPORTED_LOCATION "${CPPDECNET_LIB}"
     INTERFACE_INCLUDE_DIRECTORIES "${CPPDECNET_DIR}/include"
-    INTERFACE_LINK_LIBRARIES Threads::Threads)
+    INTERFACE_LINK_LIBRARIES "${CPPDECNET_LIBS}")
 add_dependencies (decnet cppdecnet)
 
 # The debug flavour of libdecnet is built with the sanitizers, so anything

@@ -3,6 +3,7 @@
 #include "mainwindow.h"
 
 #include "common.h"
+#include "decnetd.h"
 #include "decwindows.h"
 #include "logindialog.h"
 #include "filewindow.h"
@@ -13,6 +14,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QElapsedTimer>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
@@ -33,6 +35,7 @@
 #include <QVBoxLayout>
 
 #include <map>
+#include <memory>
 
 namespace gui {
 
@@ -305,11 +308,15 @@ void MainWindow::refresh ()
     }, [this, socket] (Outcome<Known> o) {
         busy_ = false;
         if (!o.ok ()) {
-            status_->setText ("<span style='color:#c0392b'>" + o.error.toHtmlEscaped ()
-                              + "</span>");
+            QString why;
+            if (start_decnetd_for (socket, &why)) return;
+            QString msg = o.error.toHtmlEscaped ();
+            if (!why.isEmpty ()) msg += "<br>" + why.toHtmlEscaped ();
+            status_->setText ("<span style='color:#c0392b'>" + msg + "</span>");
             emit refreshed (false, o.error);
             return;
         }
+        start_tried_ = false;
         system_ = qs (o.value->system);
         const auto &rows = o.value->rows;
         QString via = qs (o.value->via);
@@ -362,6 +369,53 @@ void MainWindow::refresh ()
         setWindowTitle ("PathNoWorks - " + system_);
         emit refreshed (true, msg);
     });
+}
+
+bool MainWindow::start_decnetd_for (const QString &socket, QString *why)
+{
+    if (start_tried_) return false;
+    // Listening, but the refresh failed anyway: not for us to fix.
+    if (decnetd_listening (socket)) return false;
+    if (qint64 pid = decnetd_running ()) {
+        *why = QString ("decnetd is running (process %1), but not on this socket").arg (pid);
+        return false;
+    }
+    DecnetdStart start;
+    if (!find_decnetd_start (socket, &start, why)) return false;
+    start_tried_ = true;
+    qint64 pid = 0;
+    if (!start_decnetd (start, &pid, why)) return false;
+    status_->setText (QString ("Starting decnetd%1 with %2...")
+                          .arg (start.service ? " (the service)" : "", start.config)
+                          .toHtmlEscaped ());
+
+    // Wait for the socket, and a moment more for the circuit to come up;
+    // give up if decnetd goes, or after a while (longer for the service,
+    // which may be waiting for a password).
+    auto *timer = new QTimer (this);
+    auto clock = std::make_shared<QElapsedTimer> ();
+    clock->start ();
+    const qint64 limit = start.service ? 60000 : 15000;
+    connect (timer, &QTimer::timeout, this, [=, this] {
+        if (decnetd_listening (socket)) {
+            timer->deleteLater ();
+            QTimer::singleShot (1000, this, &MainWindow::refresh);
+            return;
+        }
+        if ((pid && !process_alive (pid)) || clock->elapsed () > limit) {
+            timer->deleteLater ();
+            QString msg = pid && !process_alive (pid)
+                ? "decnetd stopped (" + start.config + ")"
+                : "decnetd did not start answering on " + socket;
+            QString tail = log_tail (start.log);
+            if (!tail.isEmpty ()) msg += ":\n" + tail;
+            status_->setText ("<span style='color:#c0392b'>"
+                              + msg.toHtmlEscaped ().replace ('\n', "<br>") + "</span>");
+            emit refreshed (false, msg);
+        }
+    });
+    timer->start (250);
+    return true;
 }
 
 // ------------------------------------------------------------- favourites

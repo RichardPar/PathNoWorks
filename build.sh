@@ -10,6 +10,8 @@
 #   --required-only     don't offer the optional packages
 #   --test              run the tests after building
 #   --debug             cppdecnet's sanitizer build (-DCPPDECNET_FLAVOUR=debug)
+#   --no-pcap           cppdecnet without libpcap: no Ethernet circuits or MOP
+#   --no-tests          don't build the tests (and so no --test)
 #   --build-dir DIR     where to build; default ./build
 #   --cppdecnet DIR     cppdecnet's checkout; default ../Decnet/cppdecnet
 #   --branch NAME       cppdecnet's branch to clone; default main
@@ -28,6 +30,8 @@ answer=ask
 optional=yes
 run_tests=no
 flavour=release
+pcap=auto
+tests=ON
 build_dir=$here/build
 cppdecnet=$here/../Decnet/cppdecnet
 pydecnet=$here/../Decnet/pydecnet
@@ -44,13 +48,15 @@ while [ $# -gt 0 ]; do
         --required-only) optional=no ;;
         --test)          run_tests=yes ;;
         --debug)         flavour=debug ;;
+        --no-pcap)       pcap=no ;;
+        --no-tests)      tests=OFF ;;
         --build-dir)     build_dir=$2; shift ;;
         --cppdecnet)     cppdecnet=$2; shift ;;
         --branch)        cppdecnet_branch=$2; shift ;;
         --pydecnet)      pydecnet=$2; shift ;;
         -j)              jobs=$2; shift ;;
         -j*)             jobs=${1#-j} ;;
-        -h|--help)       sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)       sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *)               echo "build.sh: unknown option $1 (try --help)" >&2; exit 2 ;;
     esac
     shift
@@ -281,6 +287,18 @@ if [ "$pcap_was_missing" = yes ] && check_pcap && [ -d "$cppdecnet/build/$flavou
     make -C "$cppdecnet" BUILD="$flavour" clean >/dev/null
 fi
 
+# Nor does it notice --no-pcap coming or going: if the library there was
+# built the other way, build it afresh.
+lib=$cppdecnet/build/$flavour/lib/libdecnet.a
+if [ -f "$lib" ]; then
+    if nm -u "$lib" 2>/dev/null | grep -q ' pcap_'; then has_pcap=yes; else has_pcap=no; fi
+    if { [ "$pcap" = no ] && [ "$has_pcap" = yes ]; } ||
+       { [ "$pcap" = auto ] && [ "$has_pcap" = no ] && check_pcap; }; then
+        say "  cppdecnet's $flavour build is $([ "$has_pcap" = yes ] && echo with || echo without) libpcap: cleaning it to build again"
+        make -C "$cppdecnet" BUILD="$flavour" clean >/dev/null
+    fi
+fi
+
 pydecnet_tree=$pydecnet/pydecnet
 if [ -f "$pydecnet_tree/decnet/applications/fal.py" ]; then
     printf '  %s✓%s PyDECnet at %s\n' "$green" "$plain" "$pydecnet"
@@ -297,14 +315,16 @@ fi
 section "Building"
 cmake_args=(-S "$here" -B "$build_dir"
             -DCPPDECNET_DIR="$cppdecnet"
-            -DCPPDECNET_FLAVOUR="$flavour")
+            -DCPPDECNET_FLAVOUR="$flavour"
+            -DCPPDECNET_PCAP="$pcap"
+            -DPNW_TESTS="$tests")
 if [ -f "$pydecnet_tree/decnet/applications/fal.py" ]; then
     cmake_args+=(-DPYDECNET_DIR="$pydecnet_tree")
 fi
 cmake "${cmake_args[@]}"
 cmake --build "$build_dir" -j "$jobs"
 
-if [ "$run_tests" = yes ]; then
+if [ "$run_tests" = yes ] && [ "$tests" = ON ]; then
     section "Testing"
     ctest --test-dir "$build_dir" --output-on-failure
 fi
