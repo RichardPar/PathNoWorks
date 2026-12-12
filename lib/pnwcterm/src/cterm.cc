@@ -56,7 +56,7 @@ std::optional<Kind> kind_of (std::uint16_t sel)
     case 2:     // handler
         if (id == 2) return Kind::compound;
         if (id == 8) return Kind::integer;
-        if (id == 10) return Kind::bitmap1;
+        if (id == 10 || id == 11) return Kind::bitmap1; // 11: RSX-11M-PLUS's own
         if (id >= 1 && id <= 9) return Kind::boolean;
         break;
     }
@@ -117,6 +117,7 @@ Cterm::Cterm (Terminal t, std::function<void (ByteView)> to_host,
     chars_[handler (8)] = integer16 (0);                // input count state
     chars_[handler (9)] = boolean (false);              // auto prompt
     chars_[handler (10)] = Bytes { 0 };                 // error processing
+    chars_[handler (11)] = Bytes { 0 };                 // the same, RSX-11M-PLUS
 
     // Control characters echo in standard form ("^X") with their special
     // functions enabled; everything else echoes as itself.
@@ -546,12 +547,20 @@ void Cterm::do_write (ByteView m)
         if (discard_) { lost = true; return; }
         write_terminal (b);
     };
-    if (pp == 1) for (unsigned i = 0; i < pre; ++i) out (Bytes { LF });
+    // A count of new lines is a CR and then that many LFs, less one that
+    // the last write's newline flag has already made.
+    auto newlines = [&] (unsigned n) {
+        if (discard_) { lost = true; return; }
+        out (Bytes { CR });
+        if (n && skip_lf_) { --n; skip_lf_ = false; }
+        while (n--) out (Bytes { LF });
+    };
+    if (pp == 1) newlines (pre);
     if (pp == 2) out (Bytes { pre });
     if (skip_lf_ && !data.empty () && data[0] == LF) data = data.subspan (1);
     skip_lf_ = false;
     out (data);
-    if (qq == 1) for (unsigned i = 0; i < post; ++i) out (Bytes { LF });
+    if (qq == 1) newlines (post);
     if (qq == 2) out (Bytes { post });
     if (fl & 0x04) {                                // L: newline at the end
         out (Bytes { LF });

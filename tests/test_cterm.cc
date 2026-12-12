@@ -198,7 +198,17 @@ void writes ()
     Bytes t = bytes ("hello");
     w.insert (w.end (), t.begin (), t.end ());
     r.cterm (w);
-    CHECK_EQ (r.screen, std::string ("\nhello\r"));
+    CHECK_EQ (r.screen, std::string ("\r\nhello\r"));
+    // Two newlines after.
+    r.screen.clear ();
+    r.cterm (Bytes { 7, 0x00, 0x01, 0, 2, 'A' });
+    CHECK_EQ (r.screen, std::string ("A\r\n\n"));
+    // The newline flag's LF counts as the next write's first newline.
+    r.screen.clear ();
+    r.cterm (Bytes { 7, 0x04, 0x00, 0, 0, 'B' });
+    r.cterm (Bytes { 7, 0x40, 0x00, 1, 0, 'C' });
+    r.cterm (Bytes { 7, 0x40, 0x00, 1, 0, 'D' });
+    CHECK_EQ (r.screen, std::string ("B\n\rC\r\nD"));
     // Completion requested.
     r.cterm (Bytes { 7, 0x00, 0x04, 0, 0 });
     CHECK_EQ (int (r.last ()[0]), 8);
@@ -216,6 +226,12 @@ void characteristics ()
     r.c.resize (132, 50);
     r.cterm (Bytes { 10, 0, 9, 1 });
     CHECK_EQ (int (r.last ()[4] | (r.last ()[5] << 8)), 132);
+    // RSX-11M-PLUS's own 0x0B is answered, and what follows it is heard.
+    r.cterm (Bytes { 10, 0, 11, 2 });
+    CHECK (r.last () == (Bytes { 11, 0, 11, 2, 0 }));
+    r.cterm (Bytes { 11, 0, 11, 2, 1, 9, 1, 100, 0 });
+    r.cterm (Bytes { 10, 0, 9, 1 });
+    CHECK_EQ (int (r.last ()[4] | (r.last ()[5] << 8)), 100);
     // Echo off, then a read: nothing typed shows.
     r.cterm (Bytes { 11, 0, 5, 2, 0 });
     r.cterm (dcl_read ());
